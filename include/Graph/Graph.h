@@ -170,6 +170,32 @@ namespace ECS
 			return node.data;
 		}
 
+		template<typename T = Base>
+		GraphNode<T> GetNode(const ECS::UUID& id)
+		{
+			auto itr = m_nodeData.Find(id);
+			if (itr == m_nodeData.End())
+			{
+				return {};
+			}
+
+			return itr->second;
+		}
+
+		void Add(Memory::RefPtr<Base> base)
+		{
+			if (!base)
+			{
+				return;
+			}
+
+			GraphNode<Base> node;
+			node.SetObserver(this);
+			node.SetData(base);
+
+			m_nodeData[base->GetID()] = node;
+		}
+
 		void Remove(const ECS::UUID& id)
 		{
 			auto itr = m_nodeData.Find(id);
