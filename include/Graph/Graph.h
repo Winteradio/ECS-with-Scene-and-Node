@@ -171,12 +171,13 @@ namespace ECS
 		}
 
 		template<typename T = Base>
-		GraphNode<T> GetNode(const ECS::UUID& id)
+		GraphNode<T>& GetNode(const ECS::UUID& id)
 		{
 			auto itr = m_nodeData.Find(id);
 			if (itr == m_nodeData.End())
 			{
-				return {};
+				static GraphNode<T> null;
+				return null;
 			}
 
 			return itr->second;
@@ -227,9 +228,9 @@ namespace ECS
 				{
 					m_sortedNode.Clear();
 				}
-			}
 
-			onInit();
+				onInit();
+			}
 
 			return m_sortedNode;
 		}
