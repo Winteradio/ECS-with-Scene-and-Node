@@ -13,11 +13,11 @@ namespace ECS
 			Object();
 			Object(const UUID& uuid);
 			Object(const Object& other);
-			Object(Object&& other);
+			Object(Object&& other) noexcept;
 			virtual ~Object() = default;
 
 			Object& operator=(const Object& other);
-			Object& operator=(Object&& other);
+			Object& operator=(Object&& other) noexcept;
 
 			bool operator==(const Object& other) const;
 			bool operator!=(const Object& other) const;

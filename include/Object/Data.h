@@ -1,7 +1,7 @@
 #ifndef __ECS_DATA_H__
 #define __ECS_DATA_H__
 
-#include <ECS/include/Object/Object.h>
+#include "Object/Object.h"
 
 namespace ECS
 {
@@ -9,6 +9,8 @@ namespace ECS
 	struct Component : Object
 	{
 	public :
+		using Object::Object;
+
 		Component() = default;
 		virtual ~Component() = default;
 	};
@@ -17,6 +19,8 @@ namespace ECS
 	struct Node : Object
 	{
 	public :
+		using Object::Object;
+
 		Node() = default;
 		virtual ~Node() = default;
 	};

@@ -23,7 +23,7 @@ namespace ECS
 		, m_name(other.m_name)
 	{}
 
-	Entity::Entity(Entity&& other)
+	Entity::Entity(Entity&& other) noexcept
 		: Object(std::move(other))
 		, m_componentType(std::move(other.m_componentType))
 		, m_nodeType(std::move(other.m_nodeType))
@@ -44,15 +44,15 @@ namespace ECS
 		return *this;
 	}
 
-	Entity& Entity::operator=(Entity&& other)
+	Entity& Entity::operator=(Entity&& other) noexcept
 	{
 		if (this != &other)
 		{
-			Object::operator=(other);
+			Object::operator=(std::move(other));
 
 			m_componentType = std::move(other.m_componentType);
 			m_nodeType = std::move(other.m_nodeType);
-			m_name = std::move(m_name);
+			m_name = std::move(other.m_name);
 		}
 
 		return *this;

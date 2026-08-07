@@ -17,11 +17,11 @@ namespace ECS
 			Entity();
 			Entity(const std::string& name);
 			Entity(const Entity& other);
-			Entity(Entity&& other);
+			Entity(Entity&& other) noexcept;
 			~Entity() = default;
 
 			Entity& operator=(const Entity& other);
-			Entity& operator=(Entity&& other);
+			Entity& operator=(Entity&& other) noexcept;
 
 			bool operator==(const Entity& other) const;
 			bool operator!=(const Entity& other) const;
@@ -69,7 +69,7 @@ namespace ECS
 				static_assert(Utils::IsNode<T>, "Invalid type for the node");
 
 				const Reflection::TypeInfo* nodeType = Reflection::TypeInfo::Get<T>();
-				AddComponent(nodeType);
+				AddNode(nodeType);
 			}
 
 			template<typename T>
