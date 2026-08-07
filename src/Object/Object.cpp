@@ -14,7 +14,7 @@ namespace ECS
 		: m_uuid(other.m_uuid)
 	{}
 
-	Object::Object(Object&& other)
+	Object::Object(Object&& other) noexcept
 		: m_uuid(std::move(other.m_uuid))
 	{}
 
@@ -28,7 +28,7 @@ namespace ECS
 		return *this;
 	}
 
-	Object& Object::operator=(Object&& other)
+	Object& Object::operator=(Object&& other) noexcept
 	{
 		if (this != &other)
 		{

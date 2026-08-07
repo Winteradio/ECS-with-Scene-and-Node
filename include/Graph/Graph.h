@@ -15,7 +15,10 @@ namespace ECS
 	class GraphObserver
 	{
 	public :
-		GraphObserver() = default;
+		GraphObserver()
+			: m_updated(false)
+		{}
+
 		virtual ~GraphObserver() = default;
 
 	public :
@@ -62,14 +65,14 @@ namespace ECS
 			}
 		}
 
-		void SetDependency(const GraphNode& other)
+		void SetDependency(Memory::RefPtr<const GraphNode> other)
 		{
-			if (!other.data)
+			if (!other || !other->data)
 			{
 				return;
 			}
 
-			m_dependData.Insert(other.data->GetID());
+			m_dependData.Insert(other->data->GetID());
 
 			if (m_observer)
 			{
@@ -77,14 +80,14 @@ namespace ECS
 			}
 		}
 
-		void RemoveDependency(const GraphNode& other)
+		void RemoveDependency(Memory::RefPtr<const GraphNode> other)
 		{
-			if (!other.data)
+			if (!other || !other->data)
 			{
 				return;
 			}
 
-			m_dependData.Erase(other.data->GetID());
+			m_dependData.Erase(other->data->GetID());
 
 			if (m_observer)
 			{
@@ -106,7 +109,7 @@ namespace ECS
 	class Graph : public GraphObserver
 	{
 	public :
-		using NodeData = wtr::HashMap<UUID, BaseNode>;
+		using NodeData = wtr::HashMap<UUID, Memory::RefPtr<BaseNode>>;
 		using SortedNode = wtr::DynamicArray<typename BaseNode::DataType>;
 
 	public :
@@ -133,9 +136,9 @@ namespace ECS
 				return {};
 			}
 
-			GraphNode<Base> node;
-			node.SetObserver(this);
-			node.SetData(data);
+			Memory::RefPtr<BaseNode> node = Memory::MakeRef<BaseNode>();
+			node->SetObserver(this);
+			node->SetData(data);
 
 			m_nodeData[data->GetID()] = node;
 
@@ -153,7 +156,7 @@ namespace ECS
 
 			auto& node = itr->second;
 
-			return node.data;
+			return node->data;
 		}
 
 		template<typename T = Base>
@@ -167,19 +170,19 @@ namespace ECS
 
 			const auto& node = itr->second;
 
-			return node.data;
+			return node->data;
 		}
 
 		template<typename T = Base>
-		GraphNode<T> GetNode(const ECS::UUID& id)
+		Memory::RefPtr<BaseNode> GetNode(const ECS::UUID& id)
 		{
 			auto itr = m_nodeData.Find(id);
-			if (itr == m_nodeData.End())
+			if (itr != m_nodeData.End())
 			{
-				return {};
+				return itr->second;
 			}
 
-			return itr->second;
+			return {};
 		}
 
 		void Add(Memory::RefPtr<Base> base)
@@ -189,9 +192,9 @@ namespace ECS
 				return;
 			}
 
-			GraphNode<Base> node;
-			node.SetObserver(this);
-			node.SetData(base);
+			Memory::RefPtr<BaseNode> node = Memory::MakeRef<BaseNode>();
+			node->SetObserver(this);
+			node->SetData(base);
 
 			m_nodeData[base->GetID()] = node;
 		}
@@ -206,7 +209,7 @@ namespace ECS
 
 			for (auto& [id, node] : m_nodeData)
 			{
-				node.RemoveDependency(itr->second);
+				node->RemoveDependency(itr->second);
 			}
 
 			m_nodeData.Erase(itr);
@@ -227,9 +230,9 @@ namespace ECS
 				{
 					m_sortedNode.Clear();
 				}
-			}
 
-			onInit();
+				onInit();
+			}
 
 			return m_sortedNode;
 		}
@@ -250,7 +253,7 @@ namespace ECS
 
 			for (const auto& [id, node] : m_nodeData)
 			{
-				const auto& dependData = node.GetDependData();
+				const auto& dependData = node->GetDependData();
 				idIndegree[id] = dependData.Size();
 
 				for (const auto& dependID : dependData)
@@ -298,7 +301,7 @@ namespace ECS
 						continue;
 					}
 				
-					const auto& dependData = node.GetDependData();
+					const auto& dependData = node->GetDependData();
 					for (const auto& dependID : dependData)
 					{
 						LOGINFO() << "[GRAPH] Expected the circular : " << dependID.ToString() << " -> " << id.ToString();
@@ -321,7 +324,7 @@ namespace ECS
 
 					auto& node = itr->second;
 
-					m_sortedNode.PushBack(node.data);
+					m_sortedNode.PushBack(node->data);
 				}
 
 				return true;

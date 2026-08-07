@@ -30,7 +30,6 @@ target_sources(${PROJECT_NAME} PRIVATE
     ${MAIN_DIR}/main.cpp
     ${MAIN_DIR}/ComponentList.h
     ${MAIN_DIR}/NodeList.h
-    ${MAIN_DIR}/SystemList.h
 )
 
 target_include_directories(${PROJECT_NAME} PUBLIC ${HEADER_LIST})
