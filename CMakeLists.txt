@@ -39,7 +39,6 @@ set(HEADER_LIST
 
     ${HEADER_DIR}/TimeStep.h
     ${HEADER_DIR}/Utils.h
-    ${HEADER_DIR}/ECS.h
 )
 
 set(SOURCE_LIST
