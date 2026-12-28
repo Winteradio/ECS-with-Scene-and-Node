@@ -22,6 +22,14 @@
 // includes only the headers that actually exist and are used below: ECS::Object / ECS::Entity /
 // ECS::Component / ECS::Node / ECS::Registry<Base> / ECS::Graph<Base, BaseNode> / ECS::GraphNode<T>.
 
+static bool s_failed = false;
+
+static void Fail(const char* message)
+{
+	LOGERROR() << "[Error] " << message;
+	s_failed = true;
+}
+
 void EntityBasicTest()
 {
 	LOGINFO() << "========== Entity Basic Test Start ==========";
@@ -39,6 +47,10 @@ void EntityBasicTest()
 		if (a.GetName() == "Player" && b.GetName() == "Enemy" && a.GetID() != b.GetID())
 		{
 			LOGINFO() << "Construction & UUID Uniqueness Passed";
+		}
+		else
+		{
+			Fail("Construction & UUID Uniqueness");
 		}
 	}
 
@@ -59,6 +71,10 @@ void EntityBasicTest()
 		if (!entity.HasComponent<MeshComponent>() && entity.HasComponent<VelocityComponent>())
 		{
 			LOGINFO() << "Component Registration Passed";
+		}
+		else
+		{
+			Fail("Component Registration");
 		}
 	}
 
@@ -90,7 +106,7 @@ void EntityBasicTest()
 		}
 		else
 		{
-			LOGINFO() << "[Error] AddNode<T>() is registering into the wrong set again";
+			Fail("AddNode<T>() is registering into the wrong set again");
 		}
 	}
 
@@ -115,7 +131,7 @@ void EntityBasicTest()
 		}
 		else
 		{
-			LOGINFO() << "[Error] Move assignment is not actually moving the name/id again";
+			Fail("Move assignment is not actually moving the name/id again");
 		}
 	}
 
@@ -158,6 +174,10 @@ void RegistryTest()
 		{
 			LOGINFO() << "Create / Get / Remove Passed";
 		}
+		else
+		{
+			Fail("Create / Get / Remove");
+		}
 	}
 
 	// 2. Clear
@@ -173,6 +193,10 @@ void RegistryTest()
 
 		Memory::ObjectPtr<ECS::BaseContainer<ECS::Component>> container = registry.GetContainer(Reflection::TypeInfo::Get<TransformComponent>());
 		LOGINFO() << "GetContainer after Clear() : " << (container ? "still present (unexpected)" : "gone (expected)");
+		if (container)
+		{
+			Fail("The container is still present after Clear()");
+		}
 	}
 
 	LOGINFO() << "========== Registry Test End ==========";
@@ -194,6 +218,10 @@ void GraphBasicTest()
 
 		const auto& sorted = graph.GetSorted();
 		LOGINFO() << "Sorted count (expect 3) : " << sorted.Size();
+		if (sorted.Size() != 3)
+		{
+			Fail("GetSorted() lost an independent node");
+		}
 
 		for (const auto& entity : sorted)
 		{
@@ -212,6 +240,10 @@ void GraphBasicTest()
 
 		Memory::RefPtr<ECS::Entity> fetched = graph.Get(standalone->GetID());
 		LOGINFO() << "Get() after Add() : " << (fetched && fetched->GetID() == standalone->GetID() ? "found" : "missing");
+		if (!fetched || fetched->GetID() != standalone->GetID())
+		{
+			Fail("Get() cannot find the added entity");
+		}
 	}
 
 	// 3. GetNode - hit and miss. Miss is a regression check for #15
@@ -241,7 +273,7 @@ void GraphBasicTest()
 		}
 		else
 		{
-			LOGINFO() << "[Error] GetNode is returning something on a miss again";
+			Fail("GetNode is returning something on a miss again");
 		}
 	}
 
@@ -267,6 +299,10 @@ void GraphBasicTest()
 		if (nodeB->GetDependData().Size() == 0)
 		{
 			LOGINFO() << "Remove & Dependency Cleanup Passed";
+		}
+		else
+		{
+			Fail("Remove & Dependency Cleanup");
 		}
 	}
 
@@ -352,7 +388,7 @@ void GraphDependencyTest()
 		}
 		else
 		{
-			LOGINFO() << "[Error] Sorted order violates a dependency";
+			Fail("Sorted order violates a dependency");
 		}
 	}
 
@@ -409,11 +445,53 @@ void GraphCircularTest()
 		}
 		else
 		{
-			LOGINFO() << "[Error] Cycle handling or recovery did not behave as expected";
+			Fail("Cycle handling or recovery did not behave as expected");
 		}
 	}
 
 	LOGINFO() << "========== Graph Circular Test End ==========";
+}
+
+struct TrackedComponent : public ECS::Component
+{
+	GENERATE(TrackedComponent);
+
+public :
+	TrackedComponent() { s_count++; }
+	~TrackedComponent() { s_count--; }
+
+	static inline int s_count = 0;
+};
+
+struct RegistryHolder
+{
+	GENERATE(RegistryHolder);
+
+public :
+	PROPERTY(components);
+	ECS::Registry<ECS::Component> components;
+};
+
+void GarbageCollectionTest()
+{
+	ECS::Entity entity("Tracked");
+
+	Memory::RootPtr<RegistryHolder> rooted = Memory::MakePtr<RegistryHolder>();
+	rooted->components.Create<TrackedComponent>(entity.GetID());
+
+	ECS::Registry<ECS::Component> unrooted;
+	unrooted.Create<TrackedComponent>(entity.GetID());
+
+	Memory::Collect();
+
+	if (TrackedComponent::s_count == 1)
+	{
+		LOGINFO() << "Garbage Collection Passed - only the rooted registry keeps its component";
+	}
+	else
+	{
+		Fail("The collector must keep only the component of the rooted registry");
+	}
 }
 
 int MAIN()
@@ -427,11 +505,12 @@ int MAIN()
 	GraphBasicTest();
 	GraphDependencyTest();
 	GraphCircularTest();
+	GarbageCollectionTest();
 
 	Memory::Collect();
 	Memory::Release();
 
 	system("pause");
 
-	return 0;
+	return s_failed ? 1 : 0;
 }

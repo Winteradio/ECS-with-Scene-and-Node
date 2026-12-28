@@ -86,7 +86,7 @@ The default build includes the demo and a shared library. Add `-DLIBRARY_TYPE=ST
 
 ## Limits
 
-- ECS stores `ObjectPtr` handles. In the default shared build on Windows, [MemoryPool](https://github.com/Winteradio/MemoryPool) can reclaim live objects during `Memory::Collect()`. Build with `-DLIBRARY_TYPE=STATIC` to use garbage collection.
+- A `Registry` is not a root. Keep it in an object that a `RootPtr` reaches, or `Memory::Collect()` reclaims its Components and Nodes.
 - Creating a Node does not fill its Component handles. Assign each one explicitly.
 - On a dependency cycle, `GetSorted()` logs the cycle and returns an empty list.
 
