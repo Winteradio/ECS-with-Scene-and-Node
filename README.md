@@ -1,87 +1,101 @@
-# WTR ECS Library
+# ECS
 
-A lightweight Entity-Component-System library for C++17, built on top of `Reflection` (type info, `GENERATE`/`PROPERTY` macros) and `Memory` (garbage-collected `ObjectPtr` + ref-counted `RefPtr`). It provides named, ID-tracked entities, a generic UUID-keyed registry, and a dependency graph with topological sorting.
+A C++ entity component system (ECS) library that groups the data each system needs into a Node.
 
-## 📦 Features
+| | |
+|---|---|
+| **Period** | 2023 – 2026 |
+| **Tech** | C++17, CMake |
+| **Result** | A `LightNode` and a `RenderNode` on the same Entity share one `Transform` without copying it. |
+| **Details** | [Portfolio page](https://winteradio.github.io/en/ecs.html) |
 
-* **Entity / Component / Node** - `ECS::Entity` is a named object that tracks which `Component` (pure data) and `Node` (component-combination marker) types are attached to it, by `Reflection::TypeInfo*`.
-* **`Registry<Base>`** - generic, GC-managed store keyed by `UUID`. Creates one internal `Container<T, Base>` per concrete type on first use.
-* **`Graph<Base, BaseNode>`** - dependency graph over any `ECS::Object`-derived type. `SetDependency`/`RemoveDependency` plus `GetSorted()` for topological order, with cycle detection.
-* **Two pointer models, by design** - `Registry`/`Container`/storage hold `Memory::ObjectPtr<T>` (GC-managed, reclaimed via `Memory::Collect()`). `Graph`/`GraphNode` hold `Memory::RefPtr<T>` (independent, deterministic ref-counting). The two are not interchangeable.
+## Design
 
-## 🧩 Core Types
+- **Entity** records a unique identifier (UUID) and the types of its Components and Nodes so code can check membership without fetching the data.
+- **Registry** keeps one `Container<T, Base>` per type. Each container uses the Entity UUID as its key so the same ID finds related objects across types.
+- **Node** holds an `ObjectPtr` handle for each Component a system needs. Wiring these handles at creation lets systems read and update the same data.
+- **Graph** uses Kahn's algorithm to order work by dependency. It starts with items that have no prerequisites and adds each remaining item once all its prerequisites are ready.
 
-| Type | Role | File |
-| :--- | :--- | :--- |
-| `Object` | Base class; owns a `UUID`. | `include/Object/Object.h` |
-| `Entity` | Named `Object`; tracks attached `Component`/`Node` types. | `include/Object/Entity.h` |
-| `Component` / `Node` | Marker base structs - derive from these for your own data/filter types. | `include/Object/Data.h` |
-| `Registry<Base>` | UUID-keyed store, one `Container<T, Base>` per type. | `include/Container/Registry.h` |
-| `Container<T, Base>` / `BaseContainer<Base>` | Per-type storage wrapper. | `include/Container/Container.h` |
-| `ObjectStorage<T>` / `DataStorage<T>` | `UUID -> Memory::ObjectPtr<T>` map underneath `Container`. | `include/Container/Storage.h` |
-| `Graph<Base, BaseNode>` / `GraphNode<T>` | Dependency graph + topological sort. | `include/Graph/Graph.h` |
-| `UUID` | 128-bit random identifier, hashable. | `include/UUID/UUID.h` |
-
-## 🚀 Usage
-
-### Entity + Component/Node
+## Example
 
 ```cpp
+#include <Memory/include/Memory.h>
 #include <Object/Entity.h>
-
-ECS::Entity entity("Player");
-entity.AddComponent<TransformComponent>();
-entity.AddNode<PhysicsNode>();
-
-if (entity.HasComponent<TransformComponent>()) { /* ... */ }
-entity.RemoveComponent<TransformComponent>();
-```
-
-### Registry
-
-```cpp
+#include <Object/Data.h>
 #include <Container/Registry.h>
 
-ECS::Registry<ECS::Component> registry;
-ECS::UUID id;
-
-Memory::ObjectPtr<TransformComponent> transform = registry.Create<TransformComponent>(id);
-registry.Remove<TransformComponent>(id);
-```
-
-> `Registry<Base>::Create<T>(id, args...)` forwards only `args...` into `T`'s constructor and sets the id afterward via `SetID()`. A type whose own constructor requires the id as a parameter isn't compatible with this path.
-
-### Graph
-
-```cpp
-#include <Graph/Graph.h>
-
-ECS::Graph<ECS::Entity> graph;
-
-Memory::RefPtr<ECS::Entity> a = graph.Create<ECS::Entity>("A");
-Memory::RefPtr<ECS::Entity> b = graph.Create<ECS::Entity>("B");
-
-graph.GetNode(b->GetID())->SetDependency(graph.GetNode(a->GetID())); // B depends on A
-
-for (const auto& entity : graph.GetSorted())
+struct Transform : ECS::Component
 {
-    // topologically ordered: A before B
+	GENERATE(Transform);
+public :
+	float x = 0.f;
+};
+
+struct LightNode : ECS::Node
+{
+	GENERATE(LightNode);
+public :
+	PROPERTY(transform);
+	Memory::ObjectPtr<Transform> transform;
+};
+
+struct RenderNode : ECS::Node
+{
+	GENERATE(RenderNode);
+public :
+	PROPERTY(transform);
+	Memory::ObjectPtr<Transform> transform;
+};
+
+int main()
+{
+	Memory::Init(1024 * 1024, 1);
+
+	ECS::Entity entity("Lamp");
+	ECS::Registry<ECS::Component> components;
+	ECS::Registry<ECS::Node> nodes;
+
+	auto transform = components.Create<Transform>(entity.GetID());
+	auto light = nodes.Create<LightNode>(entity.GetID());
+	auto render = nodes.Create<RenderNode>(entity.GetID());
+
+	light->transform = transform;
+	render->transform = transform;
+
+	entity.AddComponent<Transform>();
+	entity.AddNode<LightNode>();
+	entity.AddNode<RenderNode>();
+
+	transform->x = 2.f; // Both Nodes see the new position.
 }
 ```
 
-`GetSorted()` returns an empty list (and logs) if the graph currently contains a cycle - it never throws. `GetNode()` returns an empty `Memory::RefPtr` on a lookup miss rather than any kind of shared/sentinel state.
+## Build
 
-## 🎬 Demo
+Tested on Windows with MSVC in Release mode. Requires CMake 3.20 or later.
 
-`demofile/main.cpp` is a runnable walkthrough of everything above - entity/component/node registration, registry lifecycle, graph dependency ordering, cycle detection and recovery, and interaction with `Memory::Collect()`.
+```powershell
+git clone --recursive https://github.com/Winteradio/ECS-with-Scene-and-Node.git
+cd ECS-with-Scene-and-Node
+cmake -S . -B build
+cmake --build build --config Release
+./build/Release/Demo.exe
+```
 
-## ⚙️ Requirements
+The default build includes the demo and a shared library. Add `-DLIBRARY_TYPE=STATIC` to the configure command for a static library.
 
-* C++17
-* `Reflection` (`TypeInfo`, `GENERATE`/`PROPERTY` macros)
-* `Memory` (`ObjectPtr`/`RefPtr`, GC)
-* `Container` (`HashMap`, `HashSet`, `DynamicArray`, `StaticArray`)
+## Limits
 
-## 📄 License
+- ECS stores `ObjectPtr` handles. In the default shared build on Windows, [MemoryPool](https://github.com/Winteradio/MemoryPool) can reclaim live objects during `Memory::Collect()`. Build with `-DLIBRARY_TYPE=STATIC` to use garbage collection.
+- Creating a Node does not fill its Component handles. Assign each one explicitly.
+- On a dependency cycle, `GetSorted()` logs the cycle and returns an empty list.
 
-This project is open-source and licensed under the MIT License.
+## Related
+
+[Game-Engine](https://github.com/Winteradio/Game-Engine) provides `World`, `TypedSystem`, and `Optional` and uses the graph to order render passes.
+
+ECS uses [MemoryPool](https://github.com/Winteradio/MemoryPool) for object handles, [Reflection](https://github.com/Winteradio/Reflection) for type information, [Container](https://github.com/Winteradio/Container) for storage, [Log](https://github.com/Winteradio/Log) for diagnostics, and [CMake](https://github.com/Winteradio/CMake) for build settings.
+
+## License
+
+MIT
