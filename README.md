@@ -11,10 +11,25 @@ A C++ entity component system (ECS) library that groups the data each system nee
 
 ## Design
 
-- **Entity** records a unique identifier (UUID) and the types of its Components and Nodes so code can check membership without fetching the data.
-- **Registry** keeps one `Container<T, Base>` per type. Each container uses the Entity UUID as its key so the same ID finds related objects across types.
-- **Node** holds an `ObjectPtr` handle for each Component a system needs. Wiring these handles at creation lets systems read and update the same data.
-- **Graph** uses Kahn's algorithm to order work by dependency. It starts with items that have no prerequisites and adds each remaining item once all its prerequisites are ready.
+### Entity
+
+- Holds a unique identifier (UUID) and a name
+- Records the types of its Components and Nodes, so membership is checked without fetching the data
+
+### Registry
+
+- Keeps one `Container<T, Base>` per type
+- Every container uses the Entity UUID as its key, so one ID finds the related objects of all types
+
+### Node
+
+- Holds an `ObjectPtr` for each Component that a system needs
+- Several Nodes can point to the same Component, so systems share the data without copying it
+
+### Graph
+
+- Orders work by dependency with Kahn's algorithm
+- Starts from the items without prerequisites and adds each item once all of its prerequisites are ready
 
 ## Example
 
@@ -72,29 +87,42 @@ int main()
 
 ## Build
 
-Tested on Windows with MSVC in Release mode. Requires CMake 3.20 or later.
+- Requires CMake 3.20 or later
+- Tested on Windows (MSVC) and Linux (GCC 13, Clang 18)
+- The first configure downloads googletest
 
-```powershell
+```sh
 git clone --recursive https://github.com/Winteradio/ECS-with-Scene-and-Node.git
 cd ECS-with-Scene-and-Node
 cmake -S . -B build
 cmake --build build --config Release
-./build/Release/Demo.exe
+ctest --test-dir build -C Release
 ```
 
-The default build includes the demo and a shared library. Add `-DLIBRARY_TYPE=STATIC` to the configure command for a static library.
+The tests are in `demofile` and build as `Demo`.
+
+| Option | Effect |
+|---|---|
+| `-DCMAKE_BUILD_TYPE=Release` | Release build on Linux |
+| `-DECS_DEMO_FILE=OFF` | Skip the tests and the googletest download |
+| `-DLIBRARY_TYPE=STATIC` | Build a static library (default: `SHARED`) |
 
 ## Limits
 
-- A `Registry` is not a root. Keep it in an object that a `RootPtr` reaches, or `Memory::Collect()` reclaims its Components and Nodes.
-- Creating a Node does not fill its Component handles. Assign each one explicitly.
-- On a dependency cycle, `GetSorted()` logs the cycle and returns an empty list.
+- A `Registry` is not a root. Keep it in an object that a `RootPtr` reaches, or `Memory::Collect()` reclaims its Components and Nodes
+- Creating a Node does not fill its Component handles, so assign each one explicitly
+- On a dependency cycle, `GetSorted()` logs the cycle and returns an empty list
 
 ## Related
 
-[Game-Engine](https://github.com/Winteradio/Game-Engine) provides `World`, `TypedSystem`, and `Optional` and uses the graph to order render passes.
-
-ECS uses [MemoryPool](https://github.com/Winteradio/MemoryPool) for object handles, [Reflection](https://github.com/Winteradio/Reflection) for type information, [Container](https://github.com/Winteradio/Container) for storage, [Log](https://github.com/Winteradio/Log) for diagnostics, and [CMake](https://github.com/Winteradio/CMake) for build settings.
+| Repository | Relation |
+|---|---|
+| [Game-Engine](https://github.com/Winteradio/Game-Engine) | Provides `World`, `TypedSystem`, and `Optional`, and orders render passes with the graph |
+| [MemoryPool](https://github.com/Winteradio/MemoryPool) | Object handles |
+| [Reflection](https://github.com/Winteradio/Reflection) | Type information |
+| [Container](https://github.com/Winteradio/Container) | Storage |
+| [Log](https://github.com/Winteradio/Log) | Diagnostics |
+| [CMake](https://github.com/Winteradio/CMake) | Build setup |
 
 ## License
 

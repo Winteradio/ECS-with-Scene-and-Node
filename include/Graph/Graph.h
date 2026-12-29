@@ -1,7 +1,7 @@
 #ifndef __ECS_GRAPH_H__
 #define __ECS_GRAPH_H__
 
-#include <Memory/include/Pointer/RefPtr.h>
+#include <Memory/include/Memory.h>
 
 #include <Container/include/DynamicArray.h>
 #include <Container/include/HashSet.h>
