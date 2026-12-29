@@ -3,7 +3,7 @@
 
 #include <Reflection/include/Macro.h>
 #include <Container/include/HashMap.h>
-#include <Memory/include/Pointer/ObjectPtr.h>
+#include <Memory/include/Memory.h>
 
 #include "UUID/UUID.h"
 
